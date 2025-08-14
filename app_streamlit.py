@@ -1,4 +1,5 @@
 import os
+import streamlit as st
 from dotenv import load_dotenv
 from PyPDF2 import PdfReader
 
@@ -14,8 +15,8 @@ load_dotenv()
 openai_key = os.getenv("OPENAI_API_KEY")
 
 # Step 1: Read PDF content
-def load_pdf_text(pdf_path):
-    reader = PdfReader(pdf_path)
+def load_pdf_text(pdf_file):
+    reader = PdfReader(pdf_file)
     text = ""
     for page in reader.pages:
         text += page.extract_text()
@@ -43,21 +44,22 @@ def setup_rag_chain(vectorstore):
     qa_chain = RetrievalQA.from_chain_type(llm=llm, retriever=retriever)
     return qa_chain
 
-# Main flow
-if __name__ == "__main__":
-    print("🔄 Loading document...")
-    text = load_pdf_text("document.pdf")
+# Streamlit UI
+st.set_page_config(page_title="PDF Q&A with LangChain", layout="wide")
+st.title("📄 PDF Q&A App using LangChain + OpenAI")
 
-    print("🔍 Splitting and embedding...")
-    docs = split_text(text)
-    vs = create_vectorstore(docs)
+uploaded_file = st.file_uploader("Upload your PDF", type="pdf")
 
-    print("🤖 Ready to answer questions!")
-    chain = setup_rag_chain(vs)
+if uploaded_file:
+    with st.spinner("Processing PDF..."):
+        text = load_pdf_text(uploaded_file)
+        docs = split_text(text)
+        vs = create_vectorstore(docs)
+        chain = setup_rag_chain(vs)
+        st.success("PDF processed! You can now ask questions.")
 
-    while True:
-        query = input("\nAsk a question (or type 'exit'): ")
-        if query.lower() == "exit":
-            break
-        result = chain.invoke(query)
-        print(f"Answer: {result}")
+    query = st.text_input("Ask a question about the PDF:")
+    if query:
+        with st.spinner("Getting answer..."):
+            result = chain.invoke(query)
+            st.write(f"**Answer:** {result['result']}")
